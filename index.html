@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>iMessage‑style Chat — Recording Template</title>
+  <style>
+    :root{
+      --blue:#0a84ff; /* iOS 14+ send blue */
+      --gray:#e5e5ea; /* iOS receive gray */
+      --bubble-blue:#007aff; /* legacy blue */
+      --text:#111;
+      --bg:#f5f5f7;
+      --chat-bg:#ffffff;
+      --green:#34c759;
+    }
+    html,body{height:100%;margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; background:var(--bg); color:var(--text)}
+    .app{
+      max-width:420px; margin:24px auto; background:var(--chat-bg); border-radius:28px; box-shadow:0 20px 50px rgba(0,0,0,.15); overflow:hidden; position:relative; border:1px solid rgba(0,0,0,.08)
+    }
+    /* Fake iPhone top bar */
+    .status{
+      height:44px; display:flex; align-items:center; justify-content:space-between; padding:0 14px; font-weight:600; font-size:15px; background:#f7f7f7; border-bottom:1px solid rgba(0,0,0,.06)
+    }
+    .status .time{letter-spacing:.2px}
+    .icons{display:flex; gap:8px; align-items:center; opacity:.85}
+    .dot{width:6px;height:6px;border-radius:50%;background:#000;opacity:.6}
+    .battery{display:flex;align-items:center;gap:4px}
+    .battery .bar{width:22px;height:10px;border:2px solid #000;border-radius:3px; position:relative}
+    .battery .bar::after{content:""; position:absolute; top:1px; left:1px; right:1px; bottom:1px; background:#000; border-radius:1px}
+    .battery .cap{width:2px;height:6px;background:#000;border-radius:1px}
+
+    /* Contact header */
+    .header{display:flex; align-items:center; gap:12px; padding:10px 14px; border-bottom:1px solid rgba(0,0,0,.06); background:#fff}
+    .avatar{width:30px;height:30px;border-radius:50%; background:#ddd; display:flex;align-items:center;justify-content:center;font-weight:700}
+    .name{font-weight:700}
+    .sub{font-size:12px; color:#666}
+
+    /* Chat area */
+    .chat{height:60vh; overflow-y:auto; padding:14px; background:#f2f2f7; position:relative}
+    .msg-row{display:flex; margin:6px 0; align-items:flex-end}
+    .msg{max-width:72%; padding:10px 12px; border-radius:18px; line-height:1.2; font-size:15px; word-wrap:break-word}
+    .left{justify-content:flex-start}
+    .right{justify-content:flex-end}
+    .left .msg{background:var(--gray); color:#000; border-bottom-left-radius:5px}
+    .right .msg{background:var(--blue); color:#fff; border-bottom-right-radius:5px}
+    .time-stamp{font-size:11px; color:#888; text-align:center; margin:10px auto}
+    .delivered{font-size:11px; color:#888; margin:4px 6px}
+
+    /* Video bubble */
+    .video-wrap{position:relative; overflow:hidden; border-radius:16px; background:#000}
+    .video-wrap video{display:block; width:220px; height:auto; max-height:260px}
+
+    /* Composer / editor */
+    .panel{position:sticky; bottom:0; background:#fff; border-top:1px solid rgba(0,0,0,.08); padding:10px 12px; display:grid; gap:8px}
+    .row{display:flex; gap:8px; align-items:center}
+    input[type="text"], textarea, select{padding:10px 12px; border:1px solid rgba(0,0,0,.15); border-radius:12px; font-size:14px; width:100%; resize:vertical}
+    textarea{min-height:44px}
+    button{padding:10px 12px; border:0; border-radius:12px; background:#111; color:#fff; cursor:pointer; font-weight:600}
+    button.secondary{background:#e9e9ec; color:#111}
+    .mini{font-size:12px; opacity:.7}
+
+    /* Hideable UI for recording */
+    .overlay-note{position:absolute; top:8px; right:8px; background:#111; color:#fff; padding:6px 10px; border-radius:10px; font-size:12px; opacity:.85}
+    .hidden-ui .panel, .hidden-ui .overlay-note, .hidden-ui .sub{display:none}
+
+    /* Scrollbar subtle */
+    .chat::-webkit-scrollbar{width:6px}
+    .chat::-webkit-scrollbar-thumb{background:#ccc; border-radius:6px}
+
+    @media (max-width:480px){.app{border-radius:0; margin:0; max-width:none; height:100vh}}
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <div class="status">
+      <div class="time" id="statusTime">9:41</div>
+      <div class="icons">
+        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+        <div class="battery">
+          <div class="bar"></div><div class="cap"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="header">
+      <div class="avatar" id="avatar">A</div>
+      <div>
+        <div class="name" id="contactName">Alex</div>
+        <div class="sub">iMessage</div>
+      </div>
+      <div class="overlay-note">Press H to hide/show editor</div>
+    </div>
+
+    <div class="chat" id="chat">
+      <div class="time-stamp" id="dateStamp"></div>
+    </div>
+
+    <div class="panel" id="panel">
+      <div class="row">
+        <input id="nameInput" type="text" placeholder="Contact name (e.g., Alex)" />
+        <button class="secondary" id="setNameBtn">Set Name</button>
+        <button class="secondary" id="clearBtn">Clear Chat</button>
+      </div>
+      <div class="row">
+        <textarea id="textInput" placeholder="Type message text…"></textarea>
+      </div>
+      <div class="row">
+        <select id="who">
+          <option value="left">Other person</option>
+          <option value="right">Me</option>
+        </select>
+        <button id="addText">Add Text</button>
+        <input id="videoInput" type="file" accept="video/*" />
+        <button id="addVideo">Add Video</button>
+      </div>
+      <div class="row">
+        <label class="mini"><input type="checkbox" id="deliveredToggle" checked /> Show “Delivered” after my messages</label>
+        <label class="mini"><input type="checkbox" id="timestampToggle" checked /> Show timestamp line automatically</label>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const app = document.getElementById('app');
+    const chat = document.getElementById('chat');
+    const textInput = document.getElementById('textInput');
+    const whoSelect = document.getElementById('who');
+    const addTextBtn = document.getElementById('addText');
+    const addVideoBtn = document.getElementById('addVideo');
+    const videoInput = document.getElementById('videoInput');
+    const nameInput = document.getElementById('nameInput');
+    const setNameBtn = document.getElementById('setNameBtn');
+    const contactName = document.getElementById('contactName');
+    const avatar = document.getElementById('avatar');
+    const deliveredToggle = document.getElementById('deliveredToggle');
+    const timestampToggle = document.getElementById('timestampToggle');
+    const clearBtn = document.getElementById('clearBtn');
+    const dateStamp = document.getElementById('dateStamp');
+    const statusTime = document.getElementById('statusTime');
+
+    function pad(n){return (n<10?'0':'')+n}
+    function nowTime(){const d=new Date(); return `${d.getHours()%12||12}:${pad(d.getMinutes())}`}
+    function todayStamp(){
+      const d=new Date();
+      const opts={weekday:'short', month:'short', day:'numeric'};
+      return d.toLocaleDateString(undefined, opts);
+    }
+
+    function setDateStamp(){dateStamp.textContent = todayStamp()}
+    function setStatusTime(){statusTime.textContent = nowTime()}
+
+    setDateStamp(); setStatusTime(); setInterval(setStatusTime, 30*1000)
+
+    function scrollBottom(){ chat.scrollTop = chat.scrollHeight }
+
+    function addDeliveredIfNeeded(side){
+      if(side==='right' && deliveredToggle.checked){
+        const d = document.createElement('div');
+        d.className = 'delivered';
+        d.textContent = 'Delivered';
+        chat.appendChild(d);
+      }
+    }
+
+    function maybeAddTimestamp(){
+      if(!timestampToggle.checked) return;
+      // Add a timestamp every ~6 messages
+      const count = chat.querySelectorAll('.msg-row').length;
+      if(count>0 && count%6===0){
+        const t=document.createElement('div');
+        t.className='time-stamp';
+        t.textContent = todayStamp()+ ' ' + nowTime();
+        chat.appendChild(t);
+      }
+    }
+
+    function addText(){
+      const txt = textInput.value.trim();
+      if(!txt) return;
+      const side = whoSelect.value;
+      const row = document.createElement('div');
+      row.className = 'msg-row '+(side==='right'?'right':'left');
+      const b = document.createElement('div');
+      b.className = 'msg'; b.textContent = txt;
+      row.appendChild(b); chat.appendChild(row);
+      addDeliveredIfNeeded(side);
+      maybeAddTimestamp();
+      textInput.value='';
+      scrollBottom();
+    }
+
+    function addVideo(){
+      const file = videoInput.files && videoInput.files[0];
+      if(!file) { alert('Choose a video file first.'); return; }
+      const side = whoSelect.value;
+      const url = URL.createObjectURL(file);
+      const row = document.createElement('div');
+      row.className = 'msg-row '+(side==='right'?'right':'left');
+      const wrap = document.createElement('div');
+      wrap.className = 'msg video-wrap';
+      const vid = document.createElement('video');
+      vid.src = url; vid.controls = true; vid.playsInline = true; vid.muted = true;
+      wrap.appendChild(vid); row.appendChild(wrap); chat.appendChild(row);
+      addDeliveredIfNeeded(side);
+      maybeAddTimestamp();
+      videoInput.value = '';
+      scrollBottom();
+    }
+
+    addTextBtn.addEventListener('click', addText);
+    addVideoBtn.addEventListener('click', addVideo);
+    textInput.addEventListener('keydown', e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); addText(); } });
+
+    setNameBtn.addEventListener('click', ()=>{
+      const v = nameInput.value.trim();
+      if(!v) return;
+      contactName.textContent = v;
+      avatar.textContent = v.charAt(0).toUpperCase();
+    });
+
+    clearBtn.addEventListener('click', ()=>{
+      chat.innerHTML = '';
+      const t = document.createElement('div');
+      t.className='time-stamp'; t.id='dateStamp'; t.textContent=todayStamp();
+      chat.appendChild(t);
+    });
+
+    // Hide UI for recording
+    document.addEventListener('keydown', (e)=>{
+      if(e.key.toLowerCase()==='h'){
+        app.classList.toggle('hidden-ui');
+      }
+    });
+  </script>
+</body>
+</html>
